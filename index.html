@@ -351,23 +351,24 @@ button{font-family:inherit;}
 .btn-timer-auto{padding:6px 11px;font:600 11px var(--font-mono);letter-spacing:1px;text-transform:uppercase;border-radius:7px;}
 .setup-fast-row{margin-top:14px;padding-top:14px;border-top:1px dashed var(--border);}
 .setup-fast-hint{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:2px;}
-.setup-timing-profile{margin-top:14px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);}
-.setup-timing-profile summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text);outline:none;list-style:none;}
-.setup-timing-profile summary::-webkit-details-marker{display:none;}
-.setup-timing-profile summary::before{content:'▸';display:inline-block;width:14px;color:var(--muted);font-size:11px;transition:transform 0.15s;}
-.setup-timing-profile[open] summary::before{transform:rotate(90deg);}
-.setup-timing-hint{font-weight:400;font-size:11px;color:var(--muted);margin-left:6px;}
-.setup-timing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:14px 0 12px;}
-.setup-timing-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
-.setup-timing-row label{font-size:12px;color:var(--muted);font-weight:500;}
-.setup-timing-row input[type=number]{width:74px;padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font:600 12px var(--font-mono);text-align:right;}
-.setup-timing-row input[type=number]:focus{outline:none;border-color:var(--accent3);box-shadow:0 0 0 3px var(--accent3-glow);}
-.setup-timing-grid h4{grid-column:1/-1;font:700 9px var(--font-mono);letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:8px 0 0;border-bottom:1px solid var(--border);padding-bottom:4px;}
-.setup-timing-actions{display:flex;justify-content:flex-end;gap:8px;}
+.setup-scale{margin-top:14px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);}
+.setup-scale summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text);outline:none;list-style:none;}
+.setup-scale summary::-webkit-details-marker{display:none;}
+.setup-scale summary::before{content:'▸';display:inline-block;width:14px;color:var(--muted);font-size:11px;transition:transform 0.15s;}
+.setup-scale[open] summary::before{transform:rotate(90deg);}
+.setup-scale-hint{font-weight:400;font-size:11px;color:var(--muted);margin-left:6px;}
+.setup-scale-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:14px 0 12px;}
+.setup-scale-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.setup-scale-row label{font-size:12px;color:var(--muted);font-weight:500;}
+.setup-scale-row input[type=number]{width:74px;padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font:600 12px var(--font-mono);text-align:right;}
+.setup-scale-row input[type=number]:focus{outline:none;border-color:var(--accent3);box-shadow:0 0 0 3px var(--accent3-glow);}
+.setup-scale-grid h4{grid-column:1/-1;font:700 9px var(--font-mono);letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:8px 0 0;border-bottom:1px solid var(--border);padding-bottom:4px;}
+.setup-scale-actions{display:flex;justify-content:flex-end;gap:8px;}
 .setup-recipe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .setup-select{font:600 12px var(--font-mono);background:var(--surface2);color:var(--text);border:1px solid var(--border-hi);border-radius:7px;padding:7px 10px;min-width:150px;cursor:pointer;}
 .setup-select:focus{outline:none;border-color:var(--accent);}
 .btn-recipe{padding:7px 12px;}
+.setup-scale-source{font-size:11px;color:var(--muted);margin:10px 0 4px;line-height:1.5;}
 </style>
 <style data-sauce-theme="high-contrast" media="not all">/* name: High contrast */
 /* Overrides only: loaded on top of default.css. */
@@ -745,12 +746,13 @@ body{
           <div class="setup-queue-chips" id="setup-queue-chips"></div>
           <p class="setup-study-desc" id="setup-study-desc">Spaced repetition — missed and unseen questions surface first. Mastered cards are deprioritized.</p>
         </div>
-        <details class="setup-timing-profile" id="setup-timing-profile">
-          <summary>Timing profile <span class="setup-timing-hint">(per-type baselines &amp; scaling — saved across packets)</span></summary>
-          <div class="setup-timing-grid" id="setup-timing-grid"></div>
-          <div class="setup-timing-actions">
-            <button type="button" class="btn btn-ghost" onclick="resetTimingProfileToDefaults()">Reset to defaults</button>
-            <button type="button" class="btn btn-ghost" onclick="saveTimingProfileFromUi()">Save profile</button>
+        <details class="setup-scale" id="setup-scale">
+          <summary>Scale <span class="setup-scale-hint">(how long and how many points each question is worth — saved across packets)</span></summary>
+          <div class="setup-scale-source" id="setup-scale-source"></div>
+          <div class="setup-scale-grid" id="setup-scale-grid"></div>
+          <div class="setup-scale-actions">
+            <button type="button" class="btn btn-ghost" onclick="resetScaleToDefaults()">Reset to defaults</button>
+            <button type="button" class="btn btn-ghost" onclick="saveScaleFromUi()">Save scale</button>
           </div>
         </details>
         <div class="setup-actions">
@@ -1416,14 +1418,15 @@ let randomOrderOn=false;
 const SAUCE_KEY=encodeURIComponent(SAUCE_META.test_id||SAUCE_META.test_name||'packet');
 const STORAGE_KEY='sauce:v2:'+SAUCE_KEY;
 const STUDY_STATS_KEY='sauce:study:'+SAUCE_KEY;
-const TIMING_PROFILE_KEY='sauce:timing:profile';
+const SCALE_KEY='sauce:scale';
+const SCALE_KEY_OLD='sauce:timing:profile'; // read-only fallback from before the rename
 // Default per-question time budgets, in seconds. Tuned from observed
 // average pacing across the sample set: SINGLE/YES_NO are quick;
 // MULTI is roughly half again; TEXT/MATRIX/SENTENCE_ORDERING are the slow
 // items. Scaling kicks in on top: long stems, many options, or many
 // complex elements (matrix slots, mapping sources+targets, sentence
 // tokens, etc.) push budgets up. caps prevent runaway values.
-const DEFAULT_TIMING_PROFILE={
+const DEFAULT_SCALE={
   base:{1:45,2:75,3:120,4:60,5:150,6:120,7:90,8:120,9:150,10:60},
   scaling:{
     seconds_per_100_stem_chars:4,
@@ -1437,23 +1440,23 @@ let fastFeedbackOn=false;
 const FAST_FLASH_OK_MS=900,FAST_FLASH_BAD_MS=1800;
 let perQStartTs=null;
 let perQBudgetSec=0;
-function loadTimingProfile(){
+function loadScale(){
   let stored={};
   try{
-    const raw=localStorage.getItem(TIMING_PROFILE_KEY);
+    const raw=localStorage.getItem(SCALE_KEY)||localStorage.getItem(SCALE_KEY_OLD);
     if(raw){const s=JSON.parse(raw);if(s&&typeof s==='object')stored=s;}
   }catch(e){}
-  const p=DEFAULT_TIMING_PROFILE;
+  const p=DEFAULT_SCALE;
   const base=Object.assign({},p.base,(stored.base&&typeof stored.base==='object')?stored.base:{});
   const scaling=Object.assign({},p.scaling,(stored.scaling&&typeof stored.scaling==='object')?stored.scaling:{});
   const caps=Object.assign({},p.caps,(stored.caps&&typeof stored.caps==='object')?stored.caps:{});
   return {base,scaling,caps};
 }
-function saveTimingProfile(p){
-  try{localStorage.setItem(TIMING_PROFILE_KEY,JSON.stringify(p));}catch(e){}
+function saveScale(p){
+  try{localStorage.setItem(SCALE_KEY,JSON.stringify(p));}catch(e){}
 }
-function resetTimingProfile(){
-  try{localStorage.removeItem(TIMING_PROFILE_KEY);}catch(e){}
+function resetScale(){
+  try{localStorage.removeItem(SCALE_KEY);}catch(e){}
 }
 function _svStemCharCount(q){
   const html=String(q&&q.q_html||'').replace(/\[@_img_[\s\S]*?_@\]/g,' ');
@@ -1487,7 +1490,7 @@ function _svComplexElementCount(q){
   return 0;
 }
 function computeQuestionBudget(q,p){
-  if(!p)p=loadTimingProfile();
+  if(!p)p=loadScale();
   const stemChars=_svStemCharCount(q);
   const optionCount=(q&&(q.type===1||q.type===2)&&Array.isArray(q.answers))?q.answers.length:0;
   const complexN=_svComplexElementCount(q);
@@ -1500,8 +1503,45 @@ function computeQuestionBudget(q,p){
   const maxC=Number.isFinite(p.caps.max)?p.caps.max:600;
   return Math.max(minC,Math.min(maxC,Math.round(total)));
 }
+// Question weights. The original app splits 1000 points by each question's
+// difficulty, but difficulty is only meaningful when it varies: a packet whose
+// questions all carry the same value (0 or 1 everywhere) is just filler. Then
+// the Scale (time budget from type, length, options, elements) is the weight.
+let _diffSource=null;
+function difficultySource(){
+  if(_diffSource===null){
+    const seen=new Set();
+    ALL_QS.forEach(function(q){const d=Number(q.difficulty);if(d>0)seen.add(d);});
+    _diffSource=seen.size>1?'file':'scale';
+  }
+  return _diffSource;
+}
+function questionWeight(q,p){
+  if(difficultySource()==='file'){const d=Number(q.difficulty);return d>0?d:1;}
+  return computeQuestionBudget(q,p);
+}
+// Same largest-remainder split the original app uses: integers summing to total.
+function distributePoints(weights,total){
+  total=total||1000;
+  const sum=weights.reduce((a,b)=>a+b,0);
+  if(!weights.length||!(sum>0))return weights.map(()=>0);
+  const exact=weights.map(w=>w/sum*total),out=exact.map(Math.floor);
+  const rest=total-out.reduce((a,b)=>a+b,0);
+  exact.map((x,i)=>({f:x-out[i],i})).sort((a,b)=>b.f-a.f).slice(0,rest).forEach(o=>{out[o.i]++;});
+  return out;
+}
+let _ptsQS=null,_ptsVal=null;
+function questionPoints(){
+  if(_ptsQS===QS&&_ptsVal)return _ptsVal;
+  const p=loadScale(),idx=[],w=[];
+  QS.forEach(function(q,i){if(q.gradable){idx.push(i);w.push(questionWeight(q,p));}});
+  const pts=distributePoints(w,1000),out=new Array(QS.length).fill(0);
+  idx.forEach(function(i,k){out[i]=pts[k];});
+  _ptsQS=QS;_ptsVal=out;
+  return out;
+}
 function sumBudgetsForPool(pool,p){
-  if(!p)p=loadTimingProfile();
+  if(!p)p=loadScale();
   let sum=0;
   for(const q of pool)sum+=computeQuestionBudget(q,p);
   return sum;
@@ -1810,7 +1850,10 @@ function render(){
         const sc=scores[cur];
         const partial=(Number.isFinite(sc)&&!results[cur]&&sc>0)?` (${sc}% partial credit)`:'';
         const scoreTag=Number.isFinite(sc)&&[2,5,6,7,8].includes(q.type)?` · score ${sc}%`:'';
-        resHtml=`<div class="result show ${results[cur]?'ok':'bad'}">${results[cur]?'✓ Correct'+scoreTag:'✗ Incorrect'+detail+partial}</div>`;
+        const mx=q.gradable?questionPoints()[cur]:0;
+        const earnedPts=Number.isFinite(sc)?mx*sc/100:(results[cur]?mx:0);
+        const ptsTag=mx?` · ${Math.round(earnedPts*10)/10} / ${mx} pts`:'';
+        resHtml=`<div class="result show ${results[cur]?'ok':'bad'}">${results[cur]?'✓ Correct'+scoreTag+ptsTag:'✗ Incorrect'+detail+partial+ptsTag}</div>`;
     }
   }
   const expHtml=q.exp_html&&done?`<div class="exp show">${q.exp_html}</div>`:'';
@@ -2789,25 +2832,26 @@ function showFinal(){
   document.getElementById('review').classList.remove('show');
   const {gradable,correct}=gradedTotals();
   const denom=Math.max(gradable,1);
-  // Weight by per-question partial credit when available; fall back to
-  // boolean correct/incorrect counts for legacy types.
-  let sumScore=0,scored=0;
+  // Points: each gradable question is worth its share of 1000 (see questionWeight);
+  // partial credit earns part of it. Unanswered questions earn nothing.
+  const pts=questionPoints();
+  let earned=0,total=0;
   QS.forEach((q,i)=>{
     if(!q.gradable)return;
-    const s=scores[i];
-    if(Number.isFinite(s)){sumScore+=s;scored++;}
-    else if(results[i]===true){sumScore+=100;scored++;}
-    else if(results[i]===false){scored++;}
+    const sc=Number.isFinite(scores[i])?scores[i]:(results[i]===true?100:0);
+    earned+=pts[i]*sc/100;total+=pts[i];
   });
-  const pct=scored?Math.round(sumScore/scored):Math.round(correct/denom*100);
-  // Source passing_score is typically on a 0..1000 scale (e.g. 825/1000 = 82.5%).
+  const pct=total?Math.round(earned/total*100):Math.round(correct/denom*100);
+  // Source passing_score is typically on the 0..1000 points scale (e.g. 850 = 85%).
   const rawPass=SAUCE_META.passing_score;
-  const passPct=Number.isFinite(rawPass)?(rawPass>100?rawPass/10:rawPass):70;
-  const passed=pct>=passPct;
+  const onPoints=Number.isFinite(rawPass)&&rawPass>100;
+  const passPct=Number.isFinite(rawPass)?(onPoints?rawPass/10:rawPass):70;
+  const passed=onPoints?Math.round(earned)>=rawPass:pct>=passPct;
   const el=document.getElementById('final-pct');
   el.textContent=pct+'%';el.className='final-pct '+(passed?'pass':'fail');
-  const passNote=Number.isFinite(rawPass)?' · passing '+passPct+'%':'';
-  document.getElementById('final-sub').textContent=correct+' of '+gradable+' gradable correct · '+(passed?'PASS':'FAIL')+passNote;
+  const passNote=Number.isFinite(rawPass)?(onPoints?' · pass mark '+rawPass+' pts':' · passing '+passPct+'%'):'';
+  const ptsNote=onPoints?Math.round(earned)+' / 1000 pts · ':'';
+  document.getElementById('final-sub').textContent=ptsNote+correct+' of '+gradable+' gradable correct · '+(passed?'PASS':'FAIL')+passNote;
   const wrong=results.filter(r=>r===false).length;
   const fa=document.getElementById('final-actions');
   if(fa){
@@ -2913,7 +2957,7 @@ function syncSetupDependencies(){
   // Spaced repetition picks the questions and their order itself.
   setupEl('setup-random').disabled=spaced;
   setupEl('setup-random-hint').textContent=spaced?'(spaced repetition sets the order)':'';
-  setupEl('setup-timer-hint').textContent=fast?'(Fast mode also times each question — see Timing profile; this caps the whole run)':'';
+  setupEl('setup-timer-hint').textContent=fast?'(Fast mode also times each question — see Scale; this caps the whole run)':'';
   // Fast mode grades and advances by itself, so "after Check Answer" cannot happen.
   const fb=setupEl('setup-feedback');
   fb.querySelector('option[value="check"]').disabled=fast;
@@ -3065,7 +3109,7 @@ function openSetup(){
   const N=ALL_QS.length;
   countInput.max=N;
   if(countSuffix)countSuffix.textContent='/ '+N;
-  renderTimingProfileEditor();
+  renderScaleEditor();
   if(sessionStarted){
     // Mid-session: show the ingredients the current run is using.
     countInput.value=QS.length||N;
@@ -3095,14 +3139,14 @@ const _TIMING_TYPE_LABELS={
   5:'Matrix (type 5)',6:'Mapping (type 6)',7:'Match (type 7)',8:'Reorder (type 8)',
   9:'Sentence Ord. (type 9)',10:'Yes/No (type 10)'
 };
-function renderTimingProfileEditor(){
-  const grid=document.getElementById('setup-timing-grid');
+function renderScaleEditor(){
+  const grid=document.getElementById('setup-scale-grid');
   if(!grid)return;
-  const p=loadTimingProfile();
+  const p=loadScale();
   const baseRows=Object.keys(_TIMING_TYPE_LABELS).map(t=>{
     const tn=parseInt(t,10);
-    const v=Number.isFinite(p.base[tn])?p.base[tn]:(DEFAULT_TIMING_PROFILE.base[tn]||60);
-    return `<div class="setup-timing-row"><label for="tp-base-${tn}">${_TIMING_TYPE_LABELS[t]}</label><input type="number" id="tp-base-${tn}" data-tp="base.${tn}" min="0" step="5" value="${v}"><span class="setup-suffix">s</span></div>`;
+    const v=Number.isFinite(p.base[tn])?p.base[tn]:(DEFAULT_SCALE.base[tn]||60);
+    return `<div class="setup-scale-row"><label for="tp-base-${tn}">${_TIMING_TYPE_LABELS[t]}</label><input type="number" id="tp-base-${tn}" data-tp="base.${tn}" min="0" step="5" value="${v}"><span class="setup-suffix">s</span></div>`;
   }).join('');
   const sc=p.scaling;
   const scalingRows=[
@@ -3110,22 +3154,26 @@ function renderTimingProfileEditor(){
     {k:'seconds_per_option',label:'Per answer option'},
     {k:'seconds_per_complex_element',label:'Per complex element'},
   ].map(r=>{
-    const v=Number.isFinite(sc[r.k])?sc[r.k]:DEFAULT_TIMING_PROFILE.scaling[r.k];
-    return `<div class="setup-timing-row"><label for="tp-scaling-${r.k}">${r.label}</label><input type="number" id="tp-scaling-${r.k}" data-tp="scaling.${r.k}" min="0" step="1" value="${v}"><span class="setup-suffix">s</span></div>`;
+    const v=Number.isFinite(sc[r.k])?sc[r.k]:DEFAULT_SCALE.scaling[r.k];
+    return `<div class="setup-scale-row"><label for="tp-scaling-${r.k}">${r.label}</label><input type="number" id="tp-scaling-${r.k}" data-tp="scaling.${r.k}" min="0" step="1" value="${v}"><span class="setup-suffix">s</span></div>`;
   }).join('');
   const caps=p.caps;
   const capRows=['min','max'].map(k=>{
-    const v=Number.isFinite(caps[k])?caps[k]:DEFAULT_TIMING_PROFILE.caps[k];
-    return `<div class="setup-timing-row"><label for="tp-caps-${k}">Cap ${k}</label><input type="number" id="tp-caps-${k}" data-tp="caps.${k}" min="0" step="5" value="${v}"><span class="setup-suffix">s</span></div>`;
+    const v=Number.isFinite(caps[k])?caps[k]:DEFAULT_SCALE.caps[k];
+    return `<div class="setup-scale-row"><label for="tp-caps-${k}">Cap ${k}</label><input type="number" id="tp-caps-${k}" data-tp="caps.${k}" min="0" step="5" value="${v}"><span class="setup-suffix">s</span></div>`;
   }).join('');
+  const src=document.getElementById('setup-scale-source');
+  if(src)src.textContent=difficultySource()==='file'
+    ?'This packet carries real difficulty values, so points follow them; the Scale below still sets the time per question.'
+    :'This packet has no real difficulty values (they are all the same), so points follow this Scale: harder and longer questions are worth more.';
   grid.innerHTML=
     '<h4>Per-type baseline (seconds)</h4>'+baseRows+
     '<h4>Scaling factors (seconds)</h4>'+scalingRows+
     '<h4>Caps (seconds)</h4>'+capRows;
 }
-function readTimingProfileFromUi(){
+function readScaleFromUi(){
   const p={base:{},scaling:{},caps:{}};
-  document.querySelectorAll('#setup-timing-grid input[data-tp]').forEach(el=>{
+  document.querySelectorAll('#setup-scale-grid input[data-tp]').forEach(el=>{
     const key=el.getAttribute('data-tp');
     const [section,name]=key.split('.');
     const v=parseFloat(el.value);
@@ -3136,17 +3184,17 @@ function readTimingProfileFromUi(){
   });
   return p;
 }
-function saveTimingProfileFromUi(){
-  saveTimingProfile(readTimingProfileFromUi());
-  renderTimingProfileEditor();
+function saveScaleFromUi(){
+  saveScale(readScaleFromUi());
+  renderScaleEditor();
   refreshAutoTimer();
 }
-function resetTimingProfileToDefaults(){
-  resetTimingProfile();
-  renderTimingProfileEditor();
+function resetScaleToDefaults(){
+  resetScale();
+  renderScaleEditor();
 }
 function autoTimerMinutes(){
-  const p=loadTimingProfile();
+  const p=loadScale();
   const N=ALL_QS.length;
   if(!N)return 0;
   let totalSum=0;
@@ -3547,8 +3595,8 @@ init();
   if(typeof syncPresetActive !== 'undefined') _exports.syncPresetActive = syncPresetActive;
   if(typeof reorderMove !== 'undefined') _exports.reorderMove = reorderMove;
   if(typeof applyAutoTimerEstimate !== 'undefined') _exports.applyAutoTimerEstimate = applyAutoTimerEstimate;
-  if(typeof saveTimingProfileFromUi !== 'undefined') _exports.saveTimingProfileFromUi = saveTimingProfileFromUi;
-  if(typeof resetTimingProfileToDefaults !== 'undefined') _exports.resetTimingProfileToDefaults = resetTimingProfileToDefaults;
+  if(typeof saveScaleFromUi !== 'undefined') _exports.saveScaleFromUi = saveScaleFromUi;
+  if(typeof resetScaleToDefaults !== 'undefined') _exports.resetScaleToDefaults = resetScaleToDefaults;
   if(typeof advanceFast !== 'undefined') _exports.advanceFast = advanceFast;
   if(typeof submitFast !== 'undefined') _exports.submitFast = submitFast;
   if(typeof onMatchChange !== 'undefined') _exports.onMatchChange = onMatchChange;
