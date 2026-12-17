@@ -630,7 +630,7 @@ body{
 <div id="sauce-dropzone" class="sauce-dropzone">
   <div class="sauce-dz-card">
     
-    <h1 class="sauce-dz-title">Drop a packet to begin</h1>
+    <h1 class="sauce-dz-title">Open a packet to begin</h1>
     <p class="sauce-dz-hint">Drop a <code>.sauce</code> file anywhere on this page,<br>or click below to pick one.</p>
     <input type="file" id="sauce-file-input" accept=".sauce" hidden>
     <button class="btn btn-primary" id="sauce-pick-btn">Choose file</button>
@@ -705,6 +705,10 @@ body{
         <div class="setup-row">
           <label for="setup-random-answers">Randomize answer choices</label>
           <label class="setup-switch"><input type="checkbox" id="setup-random-answers"><span class="setup-slider"></span></label>
+        </div>
+        <div class="setup-row">
+          <label for="setup-fast-feedback">Show right/wrong on click <span class="setup-fast-hint">(grades each answer as you pick it; in Fast mode it flashes, then auto-advances)</span></label>
+          <label class="setup-switch"><input type="checkbox" id="setup-fast-feedback"><span class="setup-slider"></span></label>
         </div>
         <div class="setup-row">
           <label for="sauce-theme-setup">Theme</label>
@@ -1420,6 +1424,9 @@ const DEFAULT_TIMING_PROFILE={
   caps:{min:20,max:600},
 };
 let fastModeActive=false;
+let fastFeedbackOn=false;
+const FAST_FLASH_OK_MS=900,FAST_FLASH_BAD_MS=1800;
+try{fastFeedbackOn=localStorage.getItem('sauce.fastFeedback')==='1';}catch(e){}
 let perQStartTs=null;
 let perQBudgetSec=0;
 function loadTimingProfile(){
@@ -1630,6 +1637,10 @@ function loadState(){
     // budget on resume is friendlier than penalizing the user for time
     // spent away from the page.
     perQStartTs=null;perQBudgetSec=0;
+    // Reloaded mid-flash in Fast mode: the graded question is locked, so skip ahead.
+    if(fastModeActive&&!finished&&results[cur]!==null){
+      for(let i=cur+1;i<QS.length;i++){if(results[i]===null){cur=i;break;}}
+    }
     return true;
   }catch(e){return false;}
 }
@@ -1652,7 +1663,7 @@ function gradedTotals(){
 function buildNav(){
   const g=document.getElementById('q-grid');g.innerHTML='';
   QS.forEach((_,i)=>{const b=document.createElement('button');
-    const showGraded=(mode!=='packet')||finished;
+    const showGraded=feedbackLive()||finished;
     let cls='q-btn'+(i===cur?' active':'');
     if(showGraded){
       if(results[i]===true)cls+=' c';
@@ -1669,7 +1680,7 @@ function updateStats(){
   const answeredCount=chosen.filter(hasAnswer).length;
   const gradedCount=results.filter(r=>r!==null).length;
   const {gradable,correct,wrong}=gradedTotals();
-  const showGraded=(mode!=='packet')||finished;
+  const showGraded=feedbackLive()||finished;
   const fastLocked=fastModeActive&&!finished;
   const progress=showGraded?gradedCount:answeredCount;
   const pct=(progress/QS.length*100).toFixed(3)+'%';
@@ -1738,7 +1749,7 @@ function render(){
   const gradedHere=results[cur]!==null;
   // In Packet mode (pre-submit), answers are never revealed — so "done" (which
   // drives the answer-reveal branch) must stay false until final submission.
-  const done=(mode!=='packet'||finished) && gradedHere;
+  const done=(feedbackLive()||finished) && gradedHere;
   const sel=chosen[cur];
   const selArr=Array.isArray(sel)?sel:(sel?[sel]:[]);
   const canGrade=!!q.gradable;
@@ -1817,7 +1828,7 @@ function render(){
       :'<div class="drag-hint"><span>Note</span> — This record is empty in the source file (no options and no answer payload). There is nothing to grade.</div>')
     :'';
   const multiNote=isMulti&&!done?'<div class="multicheck-note">SELECT ALL THAT APPLY</div>':'';
-  const feedbackUnlocked=(mode!=='packet'&&!finished);
+  const feedbackUnlocked=(feedbackLive()&&!finished);
   const reviewBtn=(feedbackUnlocked && !gradedHere && !canGrade)
     ?'<button class="btn btn-ghost" onclick="markReviewed()">Mark Reviewed</button>':'';
   // Fast mode keeps the manual Submit button visible for types that have
@@ -1857,7 +1868,7 @@ function isLocked(){
   if(finished)return true;
   // Fast mode: once a question is graded it auto-advances; no more input.
   if(fastModeActive&&results[cur]!==null)return true;
-  if(mode!=='packet')return results[cur]!==null;
+  if(feedbackLive())return results[cur]!==null;
   return false;
 }
 function correctCountFor(q){
@@ -1866,7 +1877,30 @@ function correctCountFor(q){
   if(q.type===2)return Array.isArray(q.correct)?q.correct.length:0;
   return 0;
 }
-function advanceFast(){
+function feedbackLive(){return mode!=='packet'||fastFeedbackOn;}
+function fastHolding(){return fastModeActive&&fastFeedbackOn&&!finished&&results[cur]!==null;}
+// Auto-grade trigger used by every "answer is complete" path: Fast mode
+// grades and moves on; with instant feedback in other modes it just grades.
+function autoGrade(){
+  if(!(fastModeActive||fastFeedbackOn))return false;
+  submit();
+  if(fastModeActive)advanceFast();
+  return true;
+}
+let fastFlashTimer=null;
+function advanceFast(force){
+  // Instant feedback in Fast mode: submit() already rendered red/green, so show
+  // it briefly (longer when wrong), then advance by itself.
+  if(force!==true&&fastFeedbackOn&&results[cur]!==null){
+    if(fastFlashTimer)return;
+    const at=cur;
+    fastFlashTimer=setTimeout(function(){
+      fastFlashTimer=null;
+      if(fastModeActive&&!finished&&cur===at)advanceFast(true);
+    },results[cur]===true?FAST_FLASH_OK_MS:FAST_FLASH_BAD_MS);
+    return;
+  }
+  if(fastFlashTimer){clearTimeout(fastFlashTimer);fastFlashTimer=null;}
   perQStartTs=null;perQBudgetSec=0;
   if(cur<QS.length-1){
     cur=cur+1;
@@ -1912,9 +1946,9 @@ function pickMatrix(id){
   chosen[cur]=a;
   saveState();
   const q=QS[cur];
-  if(fastModeActive&&q.gradable&&results[cur]===null){
+  if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){
     const expected=((q.complex&&q.complex.expected)||[]).length;
-    if(expected>0&&a.length>=expected){submit();advanceFast();return;}
+    if(expected>0&&a.length>=expected){autoGrade();return;}
   }
   render();
 }
@@ -1928,12 +1962,12 @@ function pick(L){
   const btn=document.getElementById('submit-btn');if(btn)btn.disabled=!(Array.isArray(chosen[cur])?chosen[cur].length:chosen[cur]);
   // Fast mode auto-advance: SINGLE on first pick; MULTI when N correct
   // answers have been selected (where N = correct-set length).
-  if(fastModeActive&&q.gradable&&results[cur]===null){
-    if(q.type===1){submit();advanceFast();return;}
+  if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){
+    if(q.type===1){autoGrade();return;}
     if(q.type===2){
       const need=correctCountFor(q);
       const have=Array.isArray(chosen[cur])?chosen[cur].length:0;
-      if(need>0&&have>=need){submit();advanceFast();return;}
+      if(need>0&&have>=need){autoGrade();return;}
     }
   }
 }
@@ -2167,7 +2201,7 @@ function renderMappingOnly(){
   // Falls back to full render() if the mapping DOM isn't present.
   const q=QS[cur];
   if(!q||q.type!==6||!document.getElementById('mapping-stage')){render();return;}
-  const done=(mode!=='packet'||finished)&&results[cur]!==null;
+  const done=(feedbackLive()||finished)&&results[cur]!==null;
   mountMappingStage(q,done);
   updateStats();
   const btn=document.getElementById('submit-btn');
@@ -2241,9 +2275,9 @@ function pickMappingTarget(tgtIdx){
   // Fast-mode completion auto-advance: once the user has filled as many
   // pairs as the expected-pairs count (i.e., placed something on every
   // non-distractor target), grade and move on.
-  if(fastModeActive&&q.gradable&&results[cur]===null){
+  if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){
     const expected=((q.complex&&q.complex.expected_pairs)||[]).length;
-    if(expected>0&&pairs.length>=expected){submit();advanceFast();return;}
+    if(expected>0&&pairs.length>=expected){autoGrade();return;}
   }
   renderMappingOnly();
 }
@@ -2532,7 +2566,7 @@ function mountHotPoint(q,done){
       const py=(e.clientY-r.top)/scaleY;
       chosen[cur]=[px,py];
       saveState();
-      if(fastModeActive&&q.gradable&&results[cur]===null){submit();advanceFast();return;}
+      if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){autoGrade();return;}
       render();
     };
   };
@@ -2571,9 +2605,9 @@ function onMatchChange(e){
   if(btn)btn.disabled=!arr.length;
   // Fast-mode: auto-advance when every left item has a right assignment.
   const q=QS[cur];
-  if(fastModeActive&&q.gradable&&results[cur]===null){
+  if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){
     const need=((q.complex&&q.complex.pairs)||[]).length;
-    if(need>0&&arr.length>=need){submit();advanceFast();return;}
+    if(need>0&&arr.length>=need){autoGrade();return;}
   }
 }
 function mountReorder(q,done){
@@ -2611,8 +2645,8 @@ function reorderMove(pos,dir){
   saveState();
   // Fast-mode: there's no natural "filled in N slots" trigger for REORDER
   // (count is constant), so we advance when the order is fully correct.
-  if(fastModeActive&&q.gradable&&results[cur]===null){
-    if(scoreQuestionPct(q,arr)>=99.5){submit();advanceFast();return;}
+  if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){
+    if(scoreQuestionPct(q,arr)>=99.5){autoGrade();return;}
   }
   render();
 }
@@ -2667,8 +2701,8 @@ function sentencePush(id){
   saveState();
   // Fast-mode: advance once the built sentence scores 100% (matches the
   // reference under the question's ignore_case/ignore_punct flags).
-  if(fastModeActive&&q.gradable&&results[cur]===null){
-    if(scoreQuestionPct(q,arr)>=99.5){submit();advanceFast();return;}
+  if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){
+    if(scoreQuestionPct(q,arr)>=99.5){autoGrade();return;}
   }
   render();
 }
@@ -2707,7 +2741,7 @@ function pickYesNo(v){
   chosen[cur]=v;
   saveState();
   const q=QS[cur];
-  if(fastModeActive&&q.gradable&&results[cur]===null){submit();advanceFast();return;}
+  if((fastModeActive||fastFeedbackOn)&&q.gradable&&results[cur]===null){autoGrade();return;}
   render();
 }
 function markReviewed(){results[cur]=REVIEWED;saveState();render();}
@@ -2920,6 +2954,8 @@ function openSetup(preferredMode){
   randomInput.checked=!!randomOrderOn||!!activeIndices;
   if(randomAnswersInput)randomAnswersInput.checked=!!randomAnswersOn;
   if(fastInput)fastInput.checked=!!fastModeActive;
+  const fbInput=document.getElementById('setup-fast-feedback');
+  if(fbInput)fbInput.checked=!!fastFeedbackOn;
   renderTimingProfileEditor();
   setSetupMode(preferredMode||mode);
   document.getElementById('final').classList.remove('show');
@@ -3022,6 +3058,9 @@ function startCustomRetake(){
   const chosenMode=normalizeMode(setupMode);
   const fastInput=document.getElementById('setup-study-fast');
   fastModeActive=(chosenMode==='study')&&!!(fastInput&&fastInput.checked);
+  const fbIn=document.getElementById('setup-fast-feedback');
+  fastFeedbackOn=!!(fbIn&&fbIn.checked);
+  try{localStorage.setItem('sauce.fastFeedback',fastFeedbackOn?'1':'0');}catch(e){}
 
   let indices;
   if(chosenMode==='study'){
@@ -3136,7 +3175,7 @@ function tick(){
   if(finished){if(timerInterval)clearInterval(timerInterval);return;}
   const el=document.getElementById('timer-text');
   if(fastModeActive){
-    if(!perQBudgetSec||!perQStartTs)return;
+    if(!perQBudgetSec||!perQStartTs||fastHolding())return;
     const limit=perQBudgetSec*1000;
     const now=pausedAt!==null?pausedAt:Date.now();
     const remain=Math.max(0,limit-(now-perQStartTs));
@@ -3155,7 +3194,7 @@ function tick(){
         // so the nav grid doesn't lie about progress.
         if(results[cur]===null){scores[cur]=0;results[cur]=false;}
       }
-      advanceFast();
+      advanceFast(true);
     }
     return;
   }
