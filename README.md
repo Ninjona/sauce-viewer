@@ -1,2 +1,3 @@
 # sauce-viewer
-WTF
+
+Copyright Ninjona
