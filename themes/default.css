@@ -354,3 +354,7 @@ button{font-family:inherit;}
 .setup-timing-row input[type=number]:focus{outline:none;border-color:var(--accent3);box-shadow:0 0 0 3px var(--accent3-glow);}
 .setup-timing-grid h4{grid-column:1/-1;font:700 9px var(--font-mono);letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:8px 0 0;border-bottom:1px solid var(--border);padding-bottom:4px;}
 .setup-timing-actions{display:flex;justify-content:flex-end;gap:8px;}
+.setup-recipe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.setup-select{font:600 12px var(--font-mono);background:var(--surface2);color:var(--text);border:1px solid var(--border-hi);border-radius:7px;padding:7px 10px;min-width:150px;cursor:pointer;}
+.setup-select:focus{outline:none;border-color:var(--accent);}
+.btn-recipe{padding:7px 12px;}

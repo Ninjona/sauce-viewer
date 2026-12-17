@@ -364,6 +364,10 @@ button{font-family:inherit;}
 .setup-timing-row input[type=number]:focus{outline:none;border-color:var(--accent3);box-shadow:0 0 0 3px var(--accent3-glow);}
 .setup-timing-grid h4{grid-column:1/-1;font:700 9px var(--font-mono);letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:8px 0 0;border-bottom:1px solid var(--border);padding-bottom:4px;}
 .setup-timing-actions{display:flex;justify-content:flex-end;gap:8px;}
+.setup-recipe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.setup-select{font:600 12px var(--font-mono);background:var(--surface2);color:var(--text);border:1px solid var(--border-hi);border-radius:7px;padding:7px 10px;min-width:150px;cursor:pointer;}
+.setup-select:focus{outline:none;border-color:var(--accent);}
+.btn-recipe{padding:7px 12px;}
 </style>
 <style data-sauce-theme="high-contrast" media="not all">/* name: High contrast */
 /* Overrides only: loaded on top of default.css. */
@@ -658,9 +662,7 @@ body{
     <svg class="ico-play is-hidden" width="10" height="12" viewBox="0 0 10 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 1L9 6L1.5 11V1Z" fill="currentColor"/></svg>
   </button>
   <div class="mode-toggle" role="tablist" aria-label="Packet mode">
-    <button type="button" class="mode-btn" data-mode="practice" onclick="setMode('practice')" title="Practice mode: answers revealed after each question">Practice</button>
-    <button type="button" class="mode-btn" data-mode="packet" onclick="setMode('packet')" title="Packet mode: answers revealed only after final submit">Packet</button>
-    <button type="button" class="mode-btn" data-mode="study" onclick="setMode('study')" title="Study mode: spaced repetition — missed and unseen questions surface first">Study</button>
+    <button type="button" class="mode-btn active" id="recipe-btn" onclick="openSetup()" title="Change recipe or ingredients">Practice</button>
   </div>
 </div>
 <div class="layout">
@@ -679,13 +681,13 @@ body{
       <div class="final-actions" id="final-actions"></div>
     </div>
     <div class="setup" id="setup">
-      <div class="setup-card">
+      <div class="setup-card" oninput="onSetupChange(event)" onchange="onSetupChange(event)">
         <div class="setup-header">
-          <div class="setup-title">Configure Packet</div>
-          <div class="mode-toggle setup-mode-toggle" role="tablist" aria-label="Packet mode">
-            <button type="button" class="mode-btn active" data-setup-mode="practice" onclick="setSetupMode('practice')">Practice</button>
-            <button type="button" class="mode-btn" data-setup-mode="packet" onclick="setSetupMode('packet')">Packet</button>
-            <button type="button" class="mode-btn" data-setup-mode="study" onclick="setSetupMode('study')">Study</button>
+          <div class="setup-title">Modify ingredients</div>
+          <div class="setup-recipe">
+            <select id="setup-recipe" class="setup-select" onchange="applyRecipeFromUi()" aria-label="Recipe"></select>
+            <button type="button" class="btn btn-ghost btn-recipe" onclick="saveRecipeFromUi()" title="Save these ingredients as your own recipe (kept in this browser)">Save as…</button>
+            <button type="button" class="btn btn-ghost btn-recipe is-hidden" id="setup-recipe-del" onclick="deleteRecipeFromUi()">Delete</button>
           </div>
         </div>
         <div class="setup-row" id="setup-count-row">
@@ -711,6 +713,18 @@ body{
           <label class="setup-switch"><input type="checkbox" id="setup-fast-feedback"><span class="setup-slider"></span></label>
         </div>
         <div class="setup-row">
+          <label for="setup-reveal-end">Reveal answers only at the end <span class="setup-fast-hint">(Packet style: no feedback until you submit the packet)</span></label>
+          <label class="setup-switch"><input type="checkbox" id="setup-reveal-end"><span class="setup-slider"></span></label>
+        </div>
+        <div class="setup-row">
+          <label for="setup-spaced">Spaced repetition <span class="setup-fast-hint">(Study style: missed and unseen questions come first)</span></label>
+          <label class="setup-switch"><input type="checkbox" id="setup-spaced"><span class="setup-slider"></span></label>
+        </div>
+        <div class="setup-row setup-fast-row">
+          <label for="setup-study-fast">Fast mode <span class="setup-fast-hint">(per-question timer, auto-advance, no back/forward)</span></label>
+          <label class="setup-switch"><input type="checkbox" id="setup-study-fast"><span class="setup-slider"></span></label>
+        </div>
+        <div class="setup-row">
           <label for="sauce-theme-setup">Theme</label>
           <select class="sauce-theme-select" id="sauce-theme-setup" aria-label="Theme"></select>
         </div>
@@ -730,10 +744,6 @@ body{
           <div class="setup-queue-bar" id="setup-queue-bar"></div>
           <div class="setup-queue-chips" id="setup-queue-chips"></div>
           <p class="setup-study-desc">Spaced repetition — missed and unseen questions surface first. Mastered cards are deprioritized.</p>
-          <div class="setup-row setup-fast-row">
-            <label for="setup-study-fast">Fast mode <span class="setup-fast-hint">(per-question timer, auto-advance, no back/forward)</span></label>
-            <label class="setup-switch"><input type="checkbox" id="setup-study-fast"><span class="setup-slider"></span></label>
-          </div>
         </div>
         <details class="setup-timing-profile" id="setup-timing-profile">
           <summary>Timing profile <span class="setup-timing-hint">(per-type baselines &amp; scaling — saved across packets)</span></summary>
@@ -746,7 +756,7 @@ body{
         <div class="setup-actions">
           <button class="btn btn-ghost is-hidden setup-reset-btn" id="setup-reset-stats" onclick="resetStudyStats()">Reset progress</button>
           <button class="btn btn-ghost" onclick="cancelSetup()">Cancel</button>
-          <button class="btn btn-primary" onclick="startCustomRetake()">Start Packet</button>
+          <button class="btn btn-primary" onclick="startCustomRetake()">Taste sauce</button>
         </div>
       </div>
     </div>
@@ -1389,7 +1399,7 @@ const HAS_GROUPING_VARIETY=(DISTINCT_SECTIONS>1)||(DISTINCT_QSETS>1);
 const SAUCE_META=SAUCE_META_DATA;
 let activeIndices=null; // null => full set in original order; otherwise indices into ALL_QS
 let customTimerMinutes=null; // null => use SAUCE_META.time_limit_minutes
-let setupMode='practice';
+let revealAtEnd=false,spacedOn=false,sessionStarted=false,activeRecipeName='Practice';
 let cur=0,chosen=new Array(QS.length).fill(null),results=new Array(QS.length).fill(null);
 let scores=new Array(QS.length).fill(null);
 let pendingSource=new Array(QS.length).fill(null);
@@ -1597,7 +1607,7 @@ function hasAnswer(c){
 function saveState(){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      v:5,cur,chosen,results,scores,flagged,mode,timerStart,finished,
+      v:5,cur,chosen,results,scores,flagged,mode,revealAtEnd,recipe:activeRecipeName,timerStart,finished,
       activeIndices,customTimerMinutes,pausedAt,answerPerms,randomAnswersOn,randomOrderOn,
       fastModeActive,perQStartTs
     }));
@@ -1625,6 +1635,10 @@ function loadState(){
     scores=Array.isArray(s.scores)&&s.scores.length===QS.length?s.scores:new Array(QS.length).fill(null);
     flagged=Array.isArray(s.flagged)&&s.flagged.length===QS.length?s.flagged:new Array(QS.length).fill(false);
     mode=normalizeMode(s.mode);
+    revealAtEnd=(typeof s.revealAtEnd==='boolean')?s.revealAtEnd:(mode==='packet');
+    spacedOn=(mode==='study');
+    activeRecipeName=(typeof s.recipe==='string'&&s.recipe)?s.recipe:(mode==='packet'?'Packet':mode==='study'?'Study':'Practice');
+    sessionStarted=true;
     timerStart=Number.isFinite(s.timerStart)?s.timerStart:null;
     pausedAt=Number.isFinite(s.pausedAt)?s.pausedAt:null;
     finished=!!s.finished;
@@ -1632,7 +1646,7 @@ function loadState(){
     randomOrderOn=!!s.randomOrderOn;
     answerPerms=Array.isArray(s.answerPerms)&&s.answerPerms.length===QS.length?s.answerPerms:null;
     if(answerPerms)QS=applyPermsToQS(QS, answerPerms);
-    fastModeActive=(s.v===5)&&!!s.fastModeActive&&mode==='study';
+    fastModeActive=(s.v===5)&&!!s.fastModeActive;
     // perQStartTs is intentionally not restored: a fresh per-question
     // budget on resume is friendlier than penalizing the user for time
     // spent away from the page.
@@ -1844,7 +1858,7 @@ function render(){
   const nextBtn=(!fastLocked&&cur<QS.length-1)?'<button class="btn btn-ghost" onclick="go(1)">Next →</button>':'';
   const flagCorner=(!finished&&!fastLocked)?`<button class="flag-corner${flagged[cur]?' flagged':''}" onclick="toggleFlag()" title="${flagged[cur]?'Unflag':'Flag for review'}" aria-label="Flag question"><svg width="13" height="15" viewBox="0 0 13 15" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1v13M1 1h8l-2 3.5 2 3.5H1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:'';
   const reviewPacketBtn=(!finished&&!fastLocked)?`<button class="btn btn-ghost" onclick="showReview()">Review…</button>`:'';
-  const submitPacketBtn=(!finished && mode==='packet' && !fastLocked)?`<button class="btn btn-primary submit-packet-btn" onclick="submitPacket(false)">Submit Packet</button>`:'';
+  const submitPacketBtn=(!finished && revealAtEnd && !fastLocked)?`<button class="btn btn-primary submit-packet-btn" onclick="submitPacket(false)">Submit Packet</button>`:'';
   const finBtn=finished?'<button class="btn btn-primary" onclick="showReview()">← Review</button>':'';
   document.getElementById('quiz-area').innerHTML=`<div class="q-card">
     ${sectionBoundaryBadge()}
@@ -1877,7 +1891,7 @@ function correctCountFor(q){
   if(q.type===2)return Array.isArray(q.correct)?q.correct.length:0;
   return 0;
 }
-function feedbackLive(){return mode!=='packet'||fastFeedbackOn;}
+function feedbackLive(){return !revealAtEnd||fastFeedbackOn;}
 function fastHolding(){return fastModeActive&&fastFeedbackOn&&!finished&&results[cur]!==null;}
 // Auto-grade trigger used by every "answer is complete" path: Fast mode
 // grades and moves on; with instant feedback in other modes it just grades.
@@ -2860,26 +2874,113 @@ function reset(){
   startTimer();
   render();
 }
-function setSetupMode(m){
-  setupMode=normalizeMode(m);
-  document.querySelectorAll('[data-setup-mode]').forEach(b=>{
-    b.classList.toggle('active', b.dataset.setupMode===setupMode);
-  });
-  const isStudy=setupMode==='study';
-  setHidden('setup-study-body', !isStudy);
-  setHidden('setup-reset-stats', !isStudy);
-  if(isStudy){
-    const N=ALL_QS.length;
-    const cur=parseInt(document.getElementById('setup-count').value,10)||0;
-    // First entry into Study mode: pick a sane session-size default.
-    if(cur<=0||cur===N){
-      const summary=summarizeStudyStats();
-      const seed=Math.min(25, summary.learning+summary.unseen||N, N);
-      document.getElementById('setup-count').value=Math.max(1,seed);
-    }
-    renderStudyConfig();
+const RECIPES_KEY='sauce.recipes', RECIPE_LAST_KEY='sauce.recipe.last', RECIPE_CUSTOM='__custom__';
+const BUILTIN_RECIPES={
+  'Practice':{revealEnd:false,spaced:false,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'none'},
+  'Packet':{revealEnd:true,spaced:false,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'exam'},
+  'Study':{revealEnd:false,spaced:true,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'none'},
+};
+function loadCustomRecipes(){
+  try{const o=JSON.parse(localStorage.getItem(RECIPES_KEY)||'{}');return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};}catch(e){return {};}
+}
+function storeCustomRecipes(o){try{localStorage.setItem(RECIPES_KEY,JSON.stringify(o));}catch(e){}}
+function allRecipes(){return Object.assign({},loadCustomRecipes(),BUILTIN_RECIPES);}
+function examLimitMinutes(){return Number(SAUCE_META.time_limit_minutes)||0;}
+function setupEl(id){return document.getElementById(id);}
+function readSetupForm(){
+  const raw=setupEl('setup-timer').value;
+  const mins=raw===''?0:Math.max(0,parseInt(raw,10)||0);
+  const lim=examLimitMinutes();
+  return {
+    revealEnd:!!setupEl('setup-reveal-end').checked,
+    spaced:!!setupEl('setup-spaced').checked,
+    fast:!!setupEl('setup-study-fast').checked,
+    instant:!!setupEl('setup-fast-feedback').checked,
+    randomOrder:!!setupEl('setup-random').checked,
+    randomAnswers:!!setupEl('setup-random-answers').checked,
+    timer:mins===0?'none':(lim>0&&mins===lim?'exam':mins),
+  };
+}
+function seedStudyCount(){
+  const N=ALL_QS.length;
+  const c=parseInt(setupEl('setup-count').value,10)||0;
+  // First time Spaced repetition is on: pick a sane session-size default.
+  if(c<=0||c===N){
+    const summary=summarizeStudyStats();
+    const seed=Math.min(25, summary.learning+summary.unseen||N, N);
+    setupEl('setup-count').value=Math.max(1,seed);
   }
+}
+function refreshSpacedUi(){
+  const on=!!setupEl('setup-spaced').checked;
+  setHidden('setup-study-body', !on);
+  setHidden('setup-reset-stats', !on);
+  if(on)renderStudyConfig();
   renderPresets();
+}
+function fillSetupForm(p){
+  setupEl('setup-reveal-end').checked=!!p.revealEnd;
+  setupEl('setup-spaced').checked=!!p.spaced;
+  setupEl('setup-study-fast').checked=!!p.fast;
+  setupEl('setup-fast-feedback').checked=!!p.instant;
+  setupEl('setup-random').checked=!!p.randomOrder;
+  setupEl('setup-random-answers').checked=!!p.randomAnswers;
+  const t=p.timer;
+  setupEl('setup-timer').value=(t==='exam')?examLimitMinutes():(Number.isFinite(t)?t:0);
+  if(p.spaced)seedStudyCount();
+  refreshSpacedUi();
+}
+function renderRecipeSelect(selected){
+  const sel=setupEl('setup-recipe');
+  const custom=loadCustomRecipes();
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  let html='';
+  if(selected===RECIPE_CUSTOM)html+=`<option value="${RECIPE_CUSTOM}">Custom (unsaved)</option>`;
+  html+='<optgroup label="Built-in">'+Object.keys(BUILTIN_RECIPES).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'</optgroup>';
+  const cn=Object.keys(custom).filter(n=>!(n in BUILTIN_RECIPES));
+  if(cn.length)html+='<optgroup label="My recipes">'+cn.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'</optgroup>';
+  sel.innerHTML=html;
+  sel.value=selected;
+  if(sel.value!==selected)sel.value='Practice';
+  setHidden('setup-recipe-del', !(selected in custom)||(selected in BUILTIN_RECIPES));
+}
+function applyRecipeFromUi(){
+  const name=setupEl('setup-recipe').value;
+  const p=allRecipes()[name];
+  if(!p)return;
+  fillSetupForm(p);
+  renderRecipeSelect(name);
+  try{localStorage.setItem(RECIPE_LAST_KEY,name);}catch(e){}
+}
+function onSetupChange(e){
+  const id=e&&e.target&&e.target.id;
+  if(!id||id==='setup-recipe')return;
+  if(id==='setup-spaced'){
+    if(setupEl('setup-spaced').checked)seedStudyCount();
+    refreshSpacedUi();
+  }
+  if(id==='setup-count')return;
+  if(setupEl('setup-recipe').value!==RECIPE_CUSTOM)renderRecipeSelect(RECIPE_CUSTOM);
+}
+function saveRecipeFromUi(){
+  const name=(prompt('Name this recipe (saved in this browser):','')||'').trim();
+  if(!name)return;
+  if(name in BUILTIN_RECIPES){alert('"'+name+'" is a built-in recipe. Pick another name.');return;}
+  const custom=loadCustomRecipes();
+  if((name in custom)&&!confirm('Replace your recipe "'+name+'"?'))return;
+  custom[name]=readSetupForm();
+  storeCustomRecipes(custom);
+  renderRecipeSelect(name);
+  try{localStorage.setItem(RECIPE_LAST_KEY,name);}catch(e){}
+}
+function deleteRecipeFromUi(){
+  const name=setupEl('setup-recipe').value;
+  const custom=loadCustomRecipes();
+  if(!(name in custom)||!confirm('Delete your recipe "'+name+'"?'))return;
+  delete custom[name];
+  storeCustomRecipes(custom);
+  renderRecipeSelect('Practice');
+  applyRecipeFromUi();
 }
 function renderStudyConfig(){
   const summary=summarizeStudyStats();
@@ -2910,7 +3011,7 @@ function renderPresets(){
   if(!sizes.length)sizes.push(N);
   let html='';
   sizes.forEach(n=>{html+=`<button type="button" class="setup-preset" data-preset="${n}" onclick="applyStudyPreset(${n})">${n}</button>`;});
-  if(setupMode==='study'){
+  if(setupEl('setup-spaced')&&setupEl('setup-spaced').checked){
     const summary=summarizeStudyStats();
     const active=summary.learning+summary.unseen;
     if(active>0 && active<=N && !sizes.includes(active)){
@@ -2939,29 +3040,36 @@ function resetStudyStats(){
   renderStudyConfig();
   renderPresets();
 }
-function openSetup(preferredMode){
-  const countInput=document.getElementById('setup-count');
-  const countSuffix=document.getElementById('setup-count-suffix');
-  const timerInput=document.getElementById('setup-timer');
-  const randomInput=document.getElementById('setup-random');
-  const randomAnswersInput=document.getElementById('setup-random-answers');
-  const fastInput=document.getElementById('setup-study-fast');
+function openSetup(){
+  const countInput=setupEl('setup-count');
+  const countSuffix=setupEl('setup-count-suffix');
   const N=ALL_QS.length;
   countInput.max=N;
-  countInput.value=QS.length||N;
   if(countSuffix)countSuffix.textContent='/ '+N;
-  timerInput.value=customTimerMinutes!==null?customTimerMinutes:(Number(SAUCE_META.time_limit_minutes)||0);
-  randomInput.checked=!!randomOrderOn||!!activeIndices;
-  if(randomAnswersInput)randomAnswersInput.checked=!!randomAnswersOn;
-  if(fastInput)fastInput.checked=!!fastModeActive;
-  const fbInput=document.getElementById('setup-fast-feedback');
-  if(fbInput)fbInput.checked=!!fastFeedbackOn;
   renderTimingProfileEditor();
-  setSetupMode(preferredMode||mode);
-  document.getElementById('final').classList.remove('show');
-  document.getElementById('review').classList.remove('show');
+  if(sessionStarted){
+    // Mid-session: show the ingredients the current run is using.
+    countInput.value=QS.length||N;
+    fillSetupForm({
+      revealEnd:revealAtEnd,spaced:spacedOn,fast:fastModeActive,instant:fastFeedbackOn,
+      randomOrder:!!randomOrderOn||!!activeIndices,randomAnswers:!!randomAnswersOn,
+      timer:customTimerMinutes!==null?customTimerMinutes:examLimitMinutes(),
+    });
+    const profs=allRecipes();
+    const cur=profs[activeRecipeName];
+    const same=cur&&JSON.stringify(Object.assign({},cur,{timer:null}))===JSON.stringify(Object.assign({},readSetupForm(),{timer:null}));
+    renderRecipeSelect(same?activeRecipeName:RECIPE_CUSTOM);
+  }else{
+    let last='Practice';try{last=localStorage.getItem(RECIPE_LAST_KEY)||'Practice';}catch(e){}
+    if(!(last in allRecipes()))last='Practice';
+    countInput.value=N;
+    fillSetupForm(allRecipes()[last]);
+    renderRecipeSelect(last);
+  }
+  setupEl('final').classList.remove('show');
+  setupEl('review').classList.remove('show');
   setHidden('quiz-area', true);
-  document.getElementById('setup').classList.add('show');
+  setupEl('setup').classList.add('show');
 }
 const _TIMING_TYPE_LABELS={
   1:'Single (type 1)',2:'Multi (type 2)',3:'Text (type 3)',4:'Hot Point (type 4)',
@@ -3055,9 +3163,14 @@ function startCustomRetake(){
   const randomAnswers=!!document.getElementById('setup-random-answers').checked;
   const timerRaw=document.getElementById('setup-timer').value;
   const timerVal=timerRaw===''?null:Math.max(0,parseInt(timerRaw,10)||0);
-  const chosenMode=normalizeMode(setupMode);
-  const fastInput=document.getElementById('setup-study-fast');
-  fastModeActive=(chosenMode==='study')&&!!(fastInput&&fastInput.checked);
+  const form=readSetupForm();
+  revealAtEnd=form.revealEnd;
+  spacedOn=form.spaced;
+  const chosenMode=spacedOn?'study':(revealAtEnd?'packet':'practice');
+  const profSel=document.getElementById('setup-recipe').value;
+  activeRecipeName=(profSel===RECIPE_CUSTOM)?'Custom':profSel;
+  sessionStarted=true;
+  fastModeActive=form.fast;
   const fbIn=document.getElementById('setup-fast-feedback');
   fastFeedbackOn=!!(fbIn&&fbIn.checked);
   try{localStorage.setItem('sauce.fastFeedback',fastFeedbackOn?'1':'0');}catch(e){}
@@ -3099,19 +3212,13 @@ function startCustomRetake(){
   updateModeUi();
   render();
 }
-function setMode(m){
-  // Switching modes is treated as a retake: open the Configure Packet dialog
-  // pre-set to the chosen mode. Cancelling preserves the current session.
-  openSetup(normalizeMode(m));
-}
 function updateModeUi(){
-  document.querySelectorAll('.mode-btn').forEach(b=>{
-    b.classList.toggle('active', b.dataset.mode===mode);
-  });
+  const pb=document.getElementById('recipe-btn');
+  if(pb)pb.textContent=activeRecipeName;
 }
 function activeTimerMinutes(){
   if(customTimerMinutes!==null) return customTimerMinutes;
-  if(mode==='packet') return Number(SAUCE_META.time_limit_minutes||0);
+  if(revealAtEnd) return Number(SAUCE_META.time_limit_minutes||0);
   return 0;
 }
 function startTimer(){
@@ -3218,7 +3325,7 @@ function tick(){
   if(remain===0&&!autoSubmitted){
     autoSubmitted=true;
     if(timerInterval)clearInterval(timerInterval);
-    if(mode==='packet'){
+    if(revealAtEnd){
       alert('Time is up — submitting your packet.');
       submitPacket(true);
     }
@@ -3342,7 +3449,7 @@ function viewQuestion(i){
 function init(){
   const resumed = loadState();
   updateModeUi();
-  // If there is no saved state, show the Configure Packet dialog on prestart
+  // If there is no saved state, show the Modify ingredients dialog on prestart
   if(!resumed){
     openSetup();
     return;
@@ -3363,9 +3470,11 @@ init();
   if(typeof submit !== 'undefined') _exports.submit = submit;
   if(typeof submitPacket !== 'undefined') _exports.submitPacket = submitPacket;
   if(typeof togglePause !== 'undefined') _exports.togglePause = togglePause;
-  if(typeof setMode !== 'undefined') _exports.setMode = setMode;
-  if(typeof setSetupMode !== 'undefined') _exports.setSetupMode = setSetupMode;
   if(typeof openSetup !== 'undefined') _exports.openSetup = openSetup;
+  if(typeof applyRecipeFromUi !== 'undefined') _exports.applyRecipeFromUi = applyRecipeFromUi;
+  if(typeof saveRecipeFromUi !== 'undefined') _exports.saveRecipeFromUi = saveRecipeFromUi;
+  if(typeof deleteRecipeFromUi !== 'undefined') _exports.deleteRecipeFromUi = deleteRecipeFromUi;
+  if(typeof onSetupChange !== 'undefined') _exports.onSetupChange = onSetupChange;
   if(typeof cancelSetup !== 'undefined') _exports.cancelSetup = cancelSetup;
   if(typeof startCustomRetake !== 'undefined') _exports.startCustomRetake = startCustomRetake;
   if(typeof applyStudyPreset !== 'undefined') _exports.applyStudyPreset = applyStudyPreset;
