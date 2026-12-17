@@ -1,0 +1,22 @@
+/* name: Terminal (green phosphor) */
+/* Overrides only: loaded on top of default.css. */
+:root{
+  --bg:#020a02;--surface:#041204;--surface2:#071a07;--surface3:#0a240a;
+  --border:#0f3d0f;--border-hi:#1f7a1f;
+  --accent:#33ff33;--accent-glow:rgba(51,255,51,0.18);
+  --accent2:#ff5533;--accent2-glow:rgba(255,85,51,0.18);
+  --accent3:#66ffcc;--accent3-glow:rgba(102,255,204,0.18);
+  --gold:#ccff33;
+  --text:#33ff33;--muted:#1fa31f;--subtle:#0c2e0c;
+  --font-body:'JetBrains Mono','Courier New',monospace;--font-mono:'JetBrains Mono','Courier New',monospace;
+}
+.topbar{background:#041204;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 var(--border);}
+.packet-title{text-shadow:none;}
+.btn-primary{background:var(--accent);color:#020a02;}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.1);}
+.btn-retry{background:var(--accent2);color:#020a02;}
+.btn-retry:hover{background:var(--accent2);filter:brightness(1.1);}
+.progress-fill{background:var(--accent);animation:none;}
+body{text-shadow:0 0 3px rgba(51,255,51,0.35);}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,0.18) 3px);}
+.opt,.btn,.opt-key{border-radius:0;}

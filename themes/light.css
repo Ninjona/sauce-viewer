@@ -1,0 +1,18 @@
+/* name: Light (paper) */
+/* Overrides only: loaded on top of default.css. */
+:root{
+  --bg:#f6f5f1;--surface:#ffffff;--surface2:#f1efe9;--surface3:#e8e5dc;
+  --border:#d9d5c8;--border-hi:#b9b3a0;
+  --accent:#0a7d63;--accent-glow:rgba(10,125,99,0.18);
+  --accent2:#c43a4d;--accent2-glow:rgba(196,58,77,0.18);
+  --accent3:#4f5bd5;--accent3-glow:rgba(79,91,213,0.18);
+  --gold:#a8730a;
+  --text:#1f2430;--muted:#6b6f7a;--subtle:#e2dfd4;
+}
+.topbar{background:#ffffff;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 var(--border);}
+.packet-title{text-shadow:none;}
+.btn-primary{background:var(--accent);color:#ffffff;}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.1);}
+.btn-retry{background:var(--accent2);color:#ffffff;}
+.btn-retry:hover{background:var(--accent2);filter:brightness(1.1);}
+.progress-fill{background:var(--accent);animation:none;}

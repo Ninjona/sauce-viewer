@@ -1,0 +1,19 @@
+/* name: Sepia (low glare) */
+/* Overrides only: loaded on top of default.css. */
+:root{
+  --bg:#f1e6cf;--surface:#f8efdb;--surface2:#efe2c6;--surface3:#e5d5b3;
+  --border:#d4c29b;--border-hi:#b79f6c;
+  --accent:#7a5c1e;--accent-glow:rgba(122,92,30,0.18);
+  --accent2:#a8402a;--accent2-glow:rgba(168,64,42,0.18);
+  --accent3:#456b4f;--accent3-glow:rgba(69,107,79,0.18);
+  --gold:#9a6a10;
+  --text:#433424;--muted:#8a7355;--subtle:#e0d0aa;
+  --font-body:Georgia,'Iowan Old Style',serif;
+}
+.topbar{background:#f8efdb;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 var(--border);}
+.packet-title{text-shadow:none;}
+.btn-primary{background:var(--accent);color:#ffffff;}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.1);}
+.btn-retry{background:var(--accent2);color:#ffffff;}
+.btn-retry:hover{background:var(--accent2);filter:brightness(1.1);}
+.progress-fill{background:var(--accent);animation:none;}

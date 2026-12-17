@@ -1,0 +1,18 @@
+/* name: Solarized (light) */
+/* Overrides only: loaded on top of default.css. */
+:root{
+  --bg:#fdf6e3;--surface:#eee8d5;--surface2:#f5eed9;--surface3:#e6dfc8;
+  --border:#d8d1b8;--border-hi:#93a1a1;
+  --accent:#2aa198;--accent-glow:rgba(42,161,152,0.18);
+  --accent2:#dc322f;--accent2-glow:rgba(220,50,47,0.18);
+  --accent3:#268bd2;--accent3-glow:rgba(38,139,210,0.18);
+  --gold:#b58900;
+  --text:#586e75;--muted:#93a1a1;--subtle:#e6dfc8;
+}
+.topbar{background:#eee8d5;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 var(--border);}
+.packet-title{text-shadow:none;}
+.btn-primary{background:var(--accent);color:#ffffff;}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.1);}
+.btn-retry{background:var(--accent2);color:#ffffff;}
+.btn-retry:hover{background:var(--accent2);filter:brightness(1.1);}
+.progress-fill{background:var(--accent);animation:none;}

@@ -1,0 +1,18 @@
+/* name: Nord */
+/* Overrides only: loaded on top of default.css. */
+:root{
+  --bg:#2e3440;--surface:#3b4252;--surface2:#434c5e;--surface3:#4c566a;
+  --border:#4c566a;--border-hi:#616e88;
+  --accent:#88c0d0;--accent-glow:rgba(136,192,208,0.18);
+  --accent2:#bf616a;--accent2-glow:rgba(191,97,106,0.18);
+  --accent3:#81a1c1;--accent3-glow:rgba(129,161,193,0.18);
+  --gold:#ebcb8b;
+  --text:#eceff4;--muted:#a3adc2;--subtle:#434c5e;
+}
+.topbar{background:#3b4252;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 var(--border);}
+.packet-title{text-shadow:none;}
+.btn-primary{background:var(--accent);color:#2e3440;}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.1);}
+.btn-retry{background:var(--accent2);color:#2e3440;}
+.btn-retry:hover{background:var(--accent2);filter:brightness(1.1);}
+.progress-fill{background:var(--accent);animation:none;}
