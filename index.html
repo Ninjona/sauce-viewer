@@ -736,14 +736,14 @@ body{
             <button type="button" class="btn btn-ghost btn-timer-auto" id="setup-timer-auto" onclick="applyAutoTimerEstimate()" title="Estimate total time from per-type budgets">Auto</button>
           </div>
         </div>
-        <div class="setup-study-body is-hidden" id="setup-study-body">
+        <div class="setup-study-body" id="setup-study-body">
           <div class="setup-study-head">
             <span class="setup-study-label">Your progress</span>
             <span class="setup-study-total" id="setup-study-total"></span>
           </div>
           <div class="setup-queue-bar" id="setup-queue-bar"></div>
           <div class="setup-queue-chips" id="setup-queue-chips"></div>
-          <p class="setup-study-desc">Spaced repetition — missed and unseen questions surface first. Mastered cards are deprioritized.</p>
+          <p class="setup-study-desc" id="setup-study-desc">Spaced repetition — missed and unseen questions surface first. Mastered cards are deprioritized.</p>
         </div>
         <details class="setup-timing-profile" id="setup-timing-profile">
           <summary>Timing profile <span class="setup-timing-hint">(per-type baselines &amp; scaling — saved across packets)</span></summary>
@@ -754,7 +754,7 @@ body{
           </div>
         </details>
         <div class="setup-actions">
-          <button class="btn btn-ghost is-hidden setup-reset-btn" id="setup-reset-stats" onclick="resetStudyStats()">Reset progress</button>
+          <button class="btn btn-ghost setup-reset-btn" id="setup-reset-stats" onclick="resetStudyStats()">Reset progress</button>
           <button class="btn btn-ghost" onclick="cancelSetup()">Cancel</button>
           <button class="btn btn-primary" onclick="startCustomRetake()">Taste sauce</button>
         </div>
@@ -1404,7 +1404,6 @@ let cur=0,chosen=new Array(QS.length).fill(null),results=new Array(QS.length).fi
 let scores=new Array(QS.length).fill(null);
 let pendingSource=new Array(QS.length).fill(null);
 let draggingSource=new Array(QS.length).fill(null);
-let mode='practice';
 let flagged=new Array(QS.length).fill(false);
 let exhibitsShown=new Set();
 let exhibitsSelected=new Map();
@@ -1417,7 +1416,6 @@ const SAUCE_KEY=encodeURIComponent(SAUCE_META.test_id||SAUCE_META.test_name||'pa
 const STORAGE_KEY='sauce:v2:'+SAUCE_KEY;
 const STUDY_STATS_KEY='sauce:study:'+SAUCE_KEY;
 const TIMING_PROFILE_KEY='sauce:timing:profile';
-const VALID_MODES=new Set(['practice','packet','study']);
 // Default per-question time budgets, in seconds. Tuned from observed
 // average pacing across the sample set: SINGLE/YES_NO are quick;
 // MULTI is roughly half again; TEXT/MATRIX/SENTENCE_ORDERING are the slow
@@ -1515,11 +1513,6 @@ function formatMMSS(totalSec){
   const s=t%60;
   return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
 }
-function normalizeMode(m){
-  if(m==='packet'||m==='test')return 'packet';
-  if(m==='study')return 'study';
-  return 'practice';
-}
 function loadStudyStats(){
   try{
     const raw=localStorage.getItem(STUDY_STATS_KEY);
@@ -1607,7 +1600,7 @@ function hasAnswer(c){
 function saveState(){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      v:5,cur,chosen,results,scores,flagged,mode,revealAtEnd,recipe:activeRecipeName,timerStart,finished,
+      v:5,cur,chosen,results,scores,flagged,revealAtEnd,spacedOn,recipe:activeRecipeName,timerStart,finished,
       activeIndices,customTimerMinutes,pausedAt,answerPerms,randomAnswersOn,randomOrderOn,
       fastModeActive,perQStartTs
     }));
@@ -1634,10 +1627,9 @@ function loadState(){
     results=Array.isArray(s.results)&&s.results.length===QS.length?s.results:new Array(QS.length).fill(null);
     scores=Array.isArray(s.scores)&&s.scores.length===QS.length?s.scores:new Array(QS.length).fill(null);
     flagged=Array.isArray(s.flagged)&&s.flagged.length===QS.length?s.flagged:new Array(QS.length).fill(false);
-    mode=normalizeMode(s.mode);
-    revealAtEnd=(typeof s.revealAtEnd==='boolean')?s.revealAtEnd:(mode==='packet');
-    spacedOn=(mode==='study');
-    activeRecipeName=(typeof s.recipe==='string'&&s.recipe)?s.recipe:(mode==='packet'?'Packet':mode==='study'?'Study':'Practice');
+    revealAtEnd=!!s.revealAtEnd;
+    spacedOn=!!s.spacedOn;
+    activeRecipeName=(typeof s.recipe==='string'&&s.recipe)?s.recipe:'Custom';
     sessionStarted=true;
     timerStart=Number.isFinite(s.timerStart)?s.timerStart:null;
     pausedAt=Number.isFinite(s.pausedAt)?s.pausedAt:null;
@@ -2876,9 +2868,9 @@ function reset(){
 }
 const RECIPES_KEY='sauce.recipes', RECIPE_LAST_KEY='sauce.recipe.last', RECIPE_CUSTOM='__custom__';
 const BUILTIN_RECIPES={
-  'Practice':{revealEnd:false,spaced:false,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'none'},
+  'Practice':{revealEnd:false,spaced:false,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'exam'},
   'Packet':{revealEnd:true,spaced:false,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'exam'},
-  'Study':{revealEnd:false,spaced:true,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'none'},
+  'Study':{revealEnd:false,spaced:true,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'exam'},
 };
 function loadCustomRecipes(){
   try{const o=JSON.parse(localStorage.getItem(RECIPES_KEY)||'{}');return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};}catch(e){return {};}
@@ -2898,7 +2890,8 @@ function readSetupForm(){
     instant:!!setupEl('setup-fast-feedback').checked,
     randomOrder:!!setupEl('setup-random').checked,
     randomAnswers:!!setupEl('setup-random-answers').checked,
-    timer:mins===0?'none':(lim>0&&mins===lim?'exam':mins),
+    // 'exam' only while the field still holds the untouched prefill; a typed number is kept exactly.
+    timer:mins===0?'none':(setupEl('setup-timer').dataset.fromExam==='1'&&lim>0&&mins===lim?'exam':mins),
   };
 }
 function seedStudyCount(){
@@ -2913,9 +2906,13 @@ function seedStudyCount(){
 }
 function refreshSpacedUi(){
   const on=!!setupEl('setup-spaced').checked;
-  setHidden('setup-study-body', !on);
-  setHidden('setup-reset-stats', !on);
-  if(on)renderStudyConfig();
+  // Progress is tracked in every recipe; Spaced repetition only decides
+  // whether missed/unseen questions are served first.
+  const desc=document.getElementById('setup-study-desc');
+  if(desc)desc.textContent=on
+    ?'Spaced repetition — missed and unseen questions surface first. Mastered cards are deprioritized.'
+    :'Every answer you grade counts toward this, in any recipe. Turn on Spaced repetition to put missed and unseen questions first.';
+  renderStudyConfig();
   renderPresets();
 }
 function fillSetupForm(p){
@@ -2927,6 +2924,7 @@ function fillSetupForm(p){
   setupEl('setup-random-answers').checked=!!p.randomAnswers;
   const t=p.timer;
   setupEl('setup-timer').value=(t==='exam')?examLimitMinutes():(Number.isFinite(t)?t:0);
+  setupEl('setup-timer').dataset.fromExam=(t==='exam')?'1':'0';
   if(p.spaced)seedStudyCount();
   refreshSpacedUi();
 }
@@ -2960,6 +2958,7 @@ function onSetupChange(e){
     refreshSpacedUi();
   }
   if(id==='setup-count')return;
+  if(id==='setup-timer')setupEl('setup-timer').dataset.fromExam='0';
   if(setupEl('setup-recipe').value!==RECIPE_CUSTOM)renderRecipeSelect(RECIPE_CUSTOM);
 }
 function saveRecipeFromUi(){
@@ -3136,7 +3135,7 @@ function applyAutoTimerEstimate(){
   const count=Math.max(1,Math.min(N,parseInt((countInp&&countInp.value)||N,10)||N));
   const mins=Math.max(1,Math.ceil((avgPerQ*count)/60));
   const inp=document.getElementById('setup-timer');
-  if(inp)inp.value=mins;
+  if(inp){inp.value=mins;inp.dataset.fromExam='0';if(setupEl('setup-recipe').value!==RECIPE_CUSTOM)renderRecipeSelect(RECIPE_CUSTOM);}
 }
 function cancelSetup(){
   document.getElementById('setup').classList.remove('show');
@@ -3166,7 +3165,6 @@ function startCustomRetake(){
   const form=readSetupForm();
   revealAtEnd=form.revealEnd;
   spacedOn=form.spaced;
-  const chosenMode=spacedOn?'study':(revealAtEnd?'packet':'practice');
   const profSel=document.getElementById('setup-recipe').value;
   activeRecipeName=(profSel===RECIPE_CUSTOM)?'Custom':profSel;
   sessionStarted=true;
@@ -3176,7 +3174,7 @@ function startCustomRetake(){
   try{localStorage.setItem('sauce.fastFeedback',fastFeedbackOn?'1':'0');}catch(e){}
 
   let indices;
-  if(chosenMode==='study'){
+  if(spacedOn){
     indices=pickStudyOrder(count);
   }else if(randomize){
     indices=shuffleIndices(N).slice(0,count);
@@ -3192,7 +3190,6 @@ function startCustomRetake(){
   answerPerms=randomAnswers?buildAnswerPerms(QS):null;
   if(answerPerms)QS=applyPermsToQS(QS, answerPerms);
   customTimerMinutes=timerVal;
-  mode=chosenMode;
   chosen=new Array(QS.length).fill(null);
   results=new Array(QS.length).fill(null);
   scores=new Array(QS.length).fill(null);
@@ -3218,7 +3215,7 @@ function updateModeUi(){
 }
 function activeTimerMinutes(){
   if(customTimerMinutes!==null) return customTimerMinutes;
-  if(revealAtEnd) return Number(SAUCE_META.time_limit_minutes||0);
+  if(revealAtEnd) return examLimitMinutes();
   return 0;
 }
 function startTimer(){
