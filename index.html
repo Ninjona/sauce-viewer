@@ -701,7 +701,7 @@ body{
           </div>
         </div>
         <div class="setup-row" id="setup-random-row">
-          <label for="setup-random">Randomize order</label>
+          <label for="setup-random">Randomize order <span class="setup-fast-hint" id="setup-random-hint"></span></label>
           <label class="setup-switch"><input type="checkbox" id="setup-random"><span class="setup-slider"></span></label>
         </div>
         <div class="setup-row">
@@ -709,12 +709,12 @@ body{
           <label class="setup-switch"><input type="checkbox" id="setup-random-answers"><span class="setup-slider"></span></label>
         </div>
         <div class="setup-row">
-          <label for="setup-fast-feedback">Show right/wrong on click <span class="setup-fast-hint">(grades each answer as you pick it; in Fast mode it flashes, then auto-advances)</span></label>
-          <label class="setup-switch"><input type="checkbox" id="setup-fast-feedback"><span class="setup-slider"></span></label>
-        </div>
-        <div class="setup-row">
-          <label for="setup-reveal-end">Reveal answers only at the end <span class="setup-fast-hint">(Packet style: no feedback until you submit the packet)</span></label>
-          <label class="setup-switch"><input type="checkbox" id="setup-reveal-end"><span class="setup-slider"></span></label>
+          <label for="setup-feedback">Right / wrong feedback <span class="setup-fast-hint" id="setup-feedback-hint"></span></label>
+          <select id="setup-feedback" class="setup-select">
+            <option value="check">After Check Answer</option>
+            <option value="click">Instantly on click</option>
+            <option value="end">Only at the end (on submit)</option>
+          </select>
         </div>
         <div class="setup-row">
           <label for="setup-spaced">Spaced repetition <span class="setup-fast-hint">(Study style: missed and unseen questions come first)</span></label>
@@ -729,11 +729,11 @@ body{
           <select class="sauce-theme-select" id="sauce-theme-setup" aria-label="Theme"></select>
         </div>
         <div class="setup-row">
-          <label for="setup-timer">Time limit (minutes)</label>
+          <label for="setup-timer">Time limit (minutes) <span class="setup-fast-hint" id="setup-timer-hint"></span></label>
           <div class="setup-control">
             <input type="number" id="setup-timer" min="0" placeholder="0 = no timer">
             <span class="setup-suffix">min</span>
-            <button type="button" class="btn btn-ghost btn-timer-auto" id="setup-timer-auto" onclick="applyAutoTimerEstimate()" title="Estimate total time from per-type budgets">Auto</button>
+            <button type="button" class="btn btn-ghost btn-timer-auto" id="setup-timer-auto" onclick="applyAutoTimerEstimate()" title="Time limit is set automatically from the per-question budgets">Auto</button>
           </div>
         </div>
         <div class="setup-study-body" id="setup-study-body">
@@ -1398,7 +1398,8 @@ const DISTINCT_QSETS=new Set(ALL_QS.map(q=>q.question_set_id).filter(Boolean)).s
 const HAS_GROUPING_VARIETY=(DISTINCT_SECTIONS>1)||(DISTINCT_QSETS>1);
 const SAUCE_META=SAUCE_META_DATA;
 let activeIndices=null; // null => full set in original order; otherwise indices into ALL_QS
-let customTimerMinutes=null; // null => use SAUCE_META.time_limit_minutes
+let customTimerMinutes=null; // null => no limit
+let timerAutoOn=true;
 let revealAtEnd=false,spacedOn=false,sessionStarted=false,activeRecipeName='Practice';
 let cur=0,chosen=new Array(QS.length).fill(null),results=new Array(QS.length).fill(null);
 let scores=new Array(QS.length).fill(null);
@@ -1434,7 +1435,6 @@ const DEFAULT_TIMING_PROFILE={
 let fastModeActive=false;
 let fastFeedbackOn=false;
 const FAST_FLASH_OK_MS=900,FAST_FLASH_BAD_MS=1800;
-try{fastFeedbackOn=localStorage.getItem('sauce.fastFeedback')==='1';}catch(e){}
 let perQStartTs=null;
 let perQBudgetSec=0;
 function loadTimingProfile(){
@@ -1600,8 +1600,8 @@ function hasAnswer(c){
 function saveState(){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      v:5,cur,chosen,results,scores,flagged,revealAtEnd,spacedOn,recipe:activeRecipeName,timerStart,finished,
-      activeIndices,customTimerMinutes,pausedAt,answerPerms,randomAnswersOn,randomOrderOn,
+      v:5,cur,chosen,results,scores,flagged,revealAtEnd,fastFeedbackOn,spacedOn,recipe:activeRecipeName,timerStart,finished,
+      activeIndices,customTimerMinutes,timerAutoOn,pausedAt,answerPerms,randomAnswersOn,randomOrderOn,
       fastModeActive,perQStartTs
     }));
   }catch(e){}
@@ -1628,6 +1628,8 @@ function loadState(){
     scores=Array.isArray(s.scores)&&s.scores.length===QS.length?s.scores:new Array(QS.length).fill(null);
     flagged=Array.isArray(s.flagged)&&s.flagged.length===QS.length?s.flagged:new Array(QS.length).fill(false);
     revealAtEnd=!!s.revealAtEnd;
+    timerAutoOn=!!s.timerAutoOn;
+    fastFeedbackOn=!!s.fastFeedbackOn;
     spacedOn=!!s.spacedOn;
     activeRecipeName=(typeof s.recipe==='string'&&s.recipe)?s.recipe:'Custom';
     sessionStarted=true;
@@ -1929,11 +1931,14 @@ function updatePerQBudgetUi(){
   if(!badge)return;
   if(finished||!QS||!QS[cur]){setHidden(badge,true);return;}
   const sec=computeQuestionBudget(QS[cur]);
-  badge.textContent='rec '+formatMMSS(sec);
-  setHidden(badge,false);
-  // In Fast mode the main timer shows the per-q countdown; budget badge
-  // is redundant there so we hide it.
-  if(fastModeActive)setHidden(badge,true);
+  // In Fast mode the main timer shows the per-q countdown, so the badge is
+  // free: it shows the overall time left when a limit is set, else it hides.
+  if(fastModeActive){
+    if(!activeTimerMinutes())setHidden(badge,true);
+  }else{
+    badge.textContent='rec '+formatMMSS(sec);
+    setHidden(badge,false);
+  }
   // Prime the per-q countdown if we just landed on a new question.
   if(fastModeActive&&results[cur]===null){
     if(perQBudgetSec!==sec){perQBudgetSec=sec;perQStartTs=Date.now();saveState();}
@@ -2868,30 +2873,27 @@ function reset(){
 }
 const RECIPES_KEY='sauce.recipes', RECIPE_LAST_KEY='sauce.recipe.last', RECIPE_CUSTOM='__custom__';
 const BUILTIN_RECIPES={
-  'Practice':{revealEnd:false,spaced:false,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'exam'},
-  'Packet':{revealEnd:true,spaced:false,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'exam'},
-  'Study':{revealEnd:false,spaced:true,fast:false,instant:false,randomOrder:false,randomAnswers:false,timer:'exam'},
+  'Practice':{feedback:'check',spaced:false,fast:false,randomOrder:false,randomAnswers:false,timer:'auto'},
+  'Packet':{feedback:'end',spaced:false,fast:false,randomOrder:false,randomAnswers:false,timer:'auto'},
+  'Study':{feedback:'check',spaced:true,fast:false,randomOrder:false,randomAnswers:false,timer:'auto'},
 };
 function loadCustomRecipes(){
   try{const o=JSON.parse(localStorage.getItem(RECIPES_KEY)||'{}');return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};}catch(e){return {};}
 }
 function storeCustomRecipes(o){try{localStorage.setItem(RECIPES_KEY,JSON.stringify(o));}catch(e){}}
 function allRecipes(){return Object.assign({},loadCustomRecipes(),BUILTIN_RECIPES);}
-function examLimitMinutes(){return Number(SAUCE_META.time_limit_minutes)||0;}
 function setupEl(id){return document.getElementById(id);}
 function readSetupForm(){
   const raw=setupEl('setup-timer').value;
   const mins=raw===''?0:Math.max(0,parseInt(raw,10)||0);
-  const lim=examLimitMinutes();
   return {
-    revealEnd:!!setupEl('setup-reveal-end').checked,
+    feedback:setupEl('setup-feedback').value,
     spaced:!!setupEl('setup-spaced').checked,
     fast:!!setupEl('setup-study-fast').checked,
-    instant:!!setupEl('setup-fast-feedback').checked,
     randomOrder:!!setupEl('setup-random').checked,
     randomAnswers:!!setupEl('setup-random-answers').checked,
-    // 'exam' only while the field still holds the untouched prefill; a typed number is kept exactly.
-    timer:mins===0?'none':(setupEl('setup-timer').dataset.fromExam==='1'&&lim>0&&mins===lim?'exam':mins),
+    // 'auto' follows the per-question budgets; a typed number is kept exactly.
+    timer:setupEl('setup-timer').dataset.auto==='1'?'auto':(mins===0?'none':mins),
   };
 }
 function seedStudyCount(){
@@ -2904,7 +2906,22 @@ function seedStudyCount(){
     setupEl('setup-count').value=Math.max(1,seed);
   }
 }
+// Ingredients that cancel or override each other are switched off and say why,
+// so every control on screen does something.
+function syncSetupDependencies(){
+  const spaced=setupEl('setup-spaced').checked, fast=setupEl('setup-study-fast').checked;
+  // Spaced repetition picks the questions and their order itself.
+  setupEl('setup-random').disabled=spaced;
+  setupEl('setup-random-hint').textContent=spaced?'(spaced repetition sets the order)':'';
+  setupEl('setup-timer-hint').textContent=fast?'(Fast mode also times each question — see Timing profile; this caps the whole run)':'';
+  // Fast mode grades and advances by itself, so "after Check Answer" cannot happen.
+  const fb=setupEl('setup-feedback');
+  fb.querySelector('option[value="check"]').disabled=fast;
+  if(fast&&fb.value==='check')fb.value='end';
+  setupEl('setup-feedback-hint').textContent=fast?'(Fast mode advances by itself: no Check Answer)':'';
+}
 function refreshSpacedUi(){
+  syncSetupDependencies();
   const on=!!setupEl('setup-spaced').checked;
   // Progress is tracked in every recipe; Spaced repetition only decides
   // whether missed/unseen questions are served first.
@@ -2916,17 +2933,17 @@ function refreshSpacedUi(){
   renderPresets();
 }
 function fillSetupForm(p){
-  setupEl('setup-reveal-end').checked=!!p.revealEnd;
+  setupEl('setup-feedback').value=['check','click','end'].includes(p.feedback)?p.feedback:'check';
   setupEl('setup-spaced').checked=!!p.spaced;
   setupEl('setup-study-fast').checked=!!p.fast;
-  setupEl('setup-fast-feedback').checked=!!p.instant;
   setupEl('setup-random').checked=!!p.randomOrder;
   setupEl('setup-random-answers').checked=!!p.randomAnswers;
   const t=p.timer;
-  setupEl('setup-timer').value=(t==='exam')?examLimitMinutes():(Number.isFinite(t)?t:0);
-  setupEl('setup-timer').dataset.fromExam=(t==='exam')?'1':'0';
+  setupEl('setup-timer').dataset.auto=(t==='auto')?'1':'0';
+  setupEl('setup-timer').value=Number.isFinite(t)?t:0;
   if(p.spaced)seedStudyCount();
   refreshSpacedUi();
+  refreshAutoTimer();
 }
 function renderRecipeSelect(selected){
   const sel=setupEl('setup-recipe');
@@ -2953,12 +2970,14 @@ function applyRecipeFromUi(){
 function onSetupChange(e){
   const id=e&&e.target&&e.target.id;
   if(!id||id==='setup-recipe')return;
+  if(id==='setup-study-fast')syncSetupDependencies();
   if(id==='setup-spaced'){
     if(setupEl('setup-spaced').checked)seedStudyCount();
     refreshSpacedUi();
+    refreshAutoTimer();
   }
-  if(id==='setup-count')return;
-  if(id==='setup-timer')setupEl('setup-timer').dataset.fromExam='0';
+  if(id==='setup-count'){refreshAutoTimer();return;}
+  if(id==='setup-timer'){setupEl('setup-timer').dataset.auto='0';refreshAutoTimer();}
   if(setupEl('setup-recipe').value!==RECIPE_CUSTOM)renderRecipeSelect(RECIPE_CUSTOM);
 }
 function saveRecipeFromUi(){
@@ -3025,6 +3044,7 @@ function applyStudyPreset(n){
   n=Math.max(1, Math.min(N, parseInt(n,10)||0));
   document.getElementById('setup-count').value=n;
   syncPresetActive();
+  refreshAutoTimer();
 }
 function syncPresetActive(){
   const v=parseInt(document.getElementById('setup-count').value,10);
@@ -3050,9 +3070,9 @@ function openSetup(){
     // Mid-session: show the ingredients the current run is using.
     countInput.value=QS.length||N;
     fillSetupForm({
-      revealEnd:revealAtEnd,spaced:spacedOn,fast:fastModeActive,instant:fastFeedbackOn,
-      randomOrder:!!randomOrderOn||!!activeIndices,randomAnswers:!!randomAnswersOn,
-      timer:customTimerMinutes!==null?customTimerMinutes:examLimitMinutes(),
+      feedback:revealAtEnd?'end':(fastFeedbackOn?'click':'check'),spaced:spacedOn,fast:fastModeActive,
+      randomOrder:!!randomOrderOn,randomAnswers:!!randomAnswersOn,
+      timer:timerAutoOn?'auto':(customTimerMinutes!==null?customTimerMinutes:0),
     });
     const profs=allRecipes();
     const cur=profs[activeRecipeName];
@@ -3119,23 +3139,38 @@ function readTimingProfileFromUi(){
 function saveTimingProfileFromUi(){
   saveTimingProfile(readTimingProfileFromUi());
   renderTimingProfileEditor();
+  refreshAutoTimer();
 }
 function resetTimingProfileToDefaults(){
   resetTimingProfile();
   renderTimingProfileEditor();
 }
-function applyAutoTimerEstimate(){
+function autoTimerMinutes(){
   const p=loadTimingProfile();
   const N=ALL_QS.length;
-  if(!N)return;
+  if(!N)return 0;
   let totalSum=0;
   for(const q of ALL_QS)totalSum+=computeQuestionBudget(q,p);
   const avgPerQ=totalSum/N;
   const countInp=document.getElementById('setup-count');
   const count=Math.max(1,Math.min(N,parseInt((countInp&&countInp.value)||N,10)||N));
-  const mins=Math.max(1,Math.ceil((avgPerQ*count)/60));
-  const inp=document.getElementById('setup-timer');
-  if(inp){inp.value=mins;inp.dataset.fromExam='0';if(setupEl('setup-recipe').value!==RECIPE_CUSTOM)renderRecipeSelect(RECIPE_CUSTOM);}
+  return Math.max(1,Math.ceil((avgPerQ*count)/60));
+}
+// Automatic by default: the limit is the per-question budgets added up for the chosen
+// number of questions, and it follows the count. Typing a value overrides it and the
+// Auto button (otherwise greyed out) switches back.
+function refreshAutoTimer(){
+  const inp=setupEl('setup-timer'),btn=setupEl('setup-timer-auto');
+  if(inp.dataset.auto==='1')inp.value=autoTimerMinutes();
+  if(btn){
+    btn.disabled=inp.dataset.auto==='1';
+    btn.title=btn.disabled?'Already automatic: the limit follows the per-question budgets':'Go back to the automatic time limit';
+  }
+}
+function applyAutoTimerEstimate(){
+  setupEl('setup-timer').dataset.auto='1';
+  refreshAutoTimer();
+  if(setupEl('setup-recipe').value!==RECIPE_CUSTOM)renderRecipeSelect(RECIPE_CUSTOM);
 }
 function cancelSetup(){
   document.getElementById('setup').classList.remove('show');
@@ -3163,15 +3198,13 @@ function startCustomRetake(){
   const timerRaw=document.getElementById('setup-timer').value;
   const timerVal=timerRaw===''?null:Math.max(0,parseInt(timerRaw,10)||0);
   const form=readSetupForm();
-  revealAtEnd=form.revealEnd;
+  revealAtEnd=form.feedback==='end';
   spacedOn=form.spaced;
   const profSel=document.getElementById('setup-recipe').value;
   activeRecipeName=(profSel===RECIPE_CUSTOM)?'Custom':profSel;
   sessionStarted=true;
   fastModeActive=form.fast;
-  const fbIn=document.getElementById('setup-fast-feedback');
-  fastFeedbackOn=!!(fbIn&&fbIn.checked);
-  try{localStorage.setItem('sauce.fastFeedback',fastFeedbackOn?'1':'0');}catch(e){}
+  fastFeedbackOn=form.feedback==='click';
 
   let indices;
   if(spacedOn){
@@ -3190,6 +3223,7 @@ function startCustomRetake(){
   answerPerms=randomAnswers?buildAnswerPerms(QS):null;
   if(answerPerms)QS=applyPermsToQS(QS, answerPerms);
   customTimerMinutes=timerVal;
+  timerAutoOn=form.timer==='auto';
   chosen=new Array(QS.length).fill(null);
   results=new Array(QS.length).fill(null);
   scores=new Array(QS.length).fill(null);
@@ -3215,7 +3249,6 @@ function updateModeUi(){
 }
 function activeTimerMinutes(){
   if(customTimerMinutes!==null) return customTimerMinutes;
-  if(revealAtEnd) return examLimitMinutes();
   return 0;
 }
 function startTimer(){
@@ -3226,6 +3259,8 @@ function startTimer(){
   if(fastModeActive){
     setHidden(wrap,false);
     setHidden(pauseBtn,false);
+    // An overall time limit still applies on top of the per-question timer.
+    if(activeTimerMinutes()&&!timerStart){timerStart=Date.now();saveState();}
     if(timerInterval)clearInterval(timerInterval);
     timerInterval=setInterval(tick,250);
     updatePauseUi();
@@ -3279,6 +3314,20 @@ function tick(){
   if(finished){if(timerInterval)clearInterval(timerInterval);return;}
   const el=document.getElementById('timer-text');
   if(fastModeActive){
+    const totalMins=activeTimerMinutes();
+    if(totalMins&&timerStart){
+      const tnow=pausedAt!==null?pausedAt:Date.now();
+      const left=Math.max(0,totalMins*60000-(tnow-timerStart));
+      const badge=document.getElementById('per-q-budget');
+      if(badge){badge.textContent='total '+formatMMSS(left/1000);badge.title='Time left overall';setHidden(badge,false);}
+      if(left===0&&!autoSubmitted&&pausedAt===null){
+        autoSubmitted=true;
+        if(timerInterval)clearInterval(timerInterval);
+        alert('Time is up — submitting your packet.');
+        submitPacket(true);
+        return;
+      }
+    }
     if(!perQBudgetSec||!perQStartTs||fastHolding())return;
     const limit=perQBudgetSec*1000;
     const now=pausedAt!==null?pausedAt:Date.now();
@@ -3322,7 +3371,7 @@ function tick(){
   if(remain===0&&!autoSubmitted){
     autoSubmitted=true;
     if(timerInterval)clearInterval(timerInterval);
-    if(revealAtEnd){
+    {
       alert('Time is up — submitting your packet.');
       submitPacket(true);
     }
